@@ -1,0 +1,143 @@
+import re
+import socket
+from datetime import datetime
+from typing import Dict, Any
+from urllib.parse import urlparse
+
+import whois
+import ssl
+
+
+SUSPICIOUS_KEYWORDS = [
+    "login",
+    "verify",
+    "update",
+    "secure",
+    "account",
+    "banking",
+    "confirm",
+    "webscr",
+]
+
+
+def _get_domain_age_days(domain: str) -> int:
+    try:
+        w = whois.whois(domain)
+        creation_date = w.creation_date
+        if isinstance(creation_date, list):
+            creation_date = creation_date[0]
+        if not creation_date:
+            return -1
+        return (datetime.utcnow() - creation_date).days
+    except Exception:  # noqa: BLE001
+        return -1
+
+
+def _has_ssl_certificate(hostname: str) -> bool:
+    try:
+        context = ssl.create_default_context()
+        with socket.create_connection((hostname, 443), timeout=5) as sock:
+            with context.wrap_socket(sock, server_hostname=hostname):
+                return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def extract_url_features(url: str) -> Dict[str, Any]:
+    parsed = urlparse(url)
+    hostname = parsed.hostname or ""
+
+    is_ip = bool(re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", hostname))
+    url_length = len(url)
+    num_dots = url.count(".")
+    num_hyphens = url.count("-")
+    num_subdomains = max(hostname.count(".") - 1, 0) if hostname else 0
+    has_https = parsed.scheme == "https"
+    has_at_symbol = "@" in url
+
+    keyword_hits = [
+        kw for kw in SUSPICIOUS_KEYWORDS if kw.lower() in url.lower()
+    ]
+
+    domain_age_days = _get_domain_age_days(hostname) if not is_ip else -1
+    has_ssl = _has_ssl_certificate(hostname) if not is_ip and has_https else False
+
+    return {
+        "url": url,
+        "hostname": hostname,
+        "is_ip": is_ip,
+        "url_length": url_length,
+        "num_dots": num_dots,
+        "num_hyphens": num_hyphens,
+        "num_subdomains": num_subdomains,
+        "has_https": has_https,
+        "has_at_symbol": has_at_symbol,
+        "keyword_count": len(keyword_hits),
+        "keyword_hits": keyword_hits,
+        "domain_age_days": domain_age_days,
+        "has_ssl": has_ssl,
+    }
+
+
+def apply_heuristics(features: Dict[str, Any]) -> Dict[str, Any]:
+    score = 0
+    reasons = []
+
+    if features["url_length"] > 75:
+        score += 20
+        reasons.append("Very long URL")
+    elif features["url_length"] > 54:
+        score += 10
+        reasons.append("Long URL")
+
+    if features["is_ip"]:
+        score += 25
+        reasons.append("URL uses raw IP address")
+
+    if features["num_subdomains"] >= 3:
+        score += 15
+        reasons.append("Many nested subdomains")
+
+    if features["num_hyphens"] >= 3:
+        score += 10
+        reasons.append("Multiple hyphens in URL")
+
+    if features["has_at_symbol"]:
+        score += 10
+        reasons.append("URL contains '@' symbol")
+
+    if not features["has_https"]:
+        score += 10
+        reasons.append("Connection is not using HTTPS")
+
+    if features["keyword_count"] > 0:
+        score += min(features["keyword_count"] * 5, 20)
+        reasons.append("Suspicious keywords in URL")
+
+    age_days = features["domain_age_days"]
+    if age_days != -1 and age_days < 30:
+        score += 20
+        reasons.append("Very young domain")
+    elif age_days != -1 and age_days < 180:
+        score += 10
+        reasons.append("Young domain")
+
+    if features["has_https"] and not features["has_ssl"]:
+        score += 10
+        reasons.append("HTTPS claimed but SSL check failed")
+
+    score = max(0, min(score, 100))
+
+    if score >= 65:
+        heuristic_label = "PHISHING"
+    elif score >= 35:
+        heuristic_label = "SUSPICIOUS"
+    else:
+        heuristic_label = "SAFE"
+
+    return {
+        "heuristic_score": score,
+        "heuristic_label": heuristic_label,
+        "reasons": reasons,
+    }
+

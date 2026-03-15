@@ -1,0 +1,16 @@
+version: "3.9"
+
+services:
+  backend:
+    build: .
+    container_name: phishguard-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - VT_API_KEY=${VT_API_KEY}
+      - OPENPHISH_FEED=${OPENPHISH_FEED}
+      - PHISHTANK_API_KEY=${PHISHTANK_API_KEY}
+    volumes:
+      - ./backend/logs:/app/backend/logs
+      - ./ml_model:/app/ml_model
+

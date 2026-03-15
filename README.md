@@ -1,0 +1,209 @@
+## PhishGuard AI - Phishing URL Detection Dashboard
+
+PhishGuard AI is a production-style cybersecurity web application that detects phishing websites using a combination of **machine learning**, **security heuristics**, and **threat intelligence feeds**.
+
+It is designed as a portfolio-ready project for security engineers and penetration testers who want to showcase applied phishing detection skills.
+
+---
+
+### Features
+
+- **URL Analysis**
+  - Domain age estimation (WHOIS).
+  - SSL/TLS certificate presence check.
+  - URL structure features: length, number of dots, subdomains, hyphens.
+  - Detection of IP-based URLs and `@` symbol.
+  - Suspicious keyword detection (e.g., `login`, `verify`, `banking`).
+
+- **Machine Learning Model**
+  - Python / scikit-learn RandomForest classifier.
+  - Features:
+    - URL length, dots, hyphens.
+    - Presence of HTTPS.
+    - Suspicious characters (`@`) and IP usage.
+    - Domain age in days.
+    - Suspicious keyword count.
+  - Outputs a phishing probability used in the final threat score.
+
+- **Threat Intelligence Integrations (Optional)**
+  - **VirusTotal**: malicious / suspicious votes for the URL.
+  - **OpenPhish**: checks if the URL is present in a phishing feed.
+  - **PhishTank**: verifies if the URL is a known phishing domain.
+  - All integrations are **fail-safe** and optional (controlled by environment variables).
+
+- **Threat Scoring System (0–100)**
+  - Weighted blend of:
+    - Heuristic URL risk score.
+    - Machine learning prediction + probability.
+    - Threat intelligence reputation signals.
+  - Final classification:
+    - `SAFE` (0–39)
+    - `SUSPICIOUS` (40–69)
+    - `PHISHING` (70–100)
+
+- **Security Dashboard UI**
+  - URL input and scan button.
+  - Gauge-style threat meter visualization.
+  - Classification badges (SAFE, SUSPICIOUS, PHISHING).
+  - Human-readable explanation of detected risks.
+  - Scan history table with timestamped results.
+  - Dark mode with toggle.
+
+- **Logging & Persistence**
+  - All scans are logged to SQLite and to a rotating log file.
+  - Each entry contains URL, classification, threat score, and timestamp.
+
+---
+
+### Project Structure
+
+```text
+PhishGuard-AI/
+ ├── backend/
+ │   ├── app.py                # FastAPI application & endpoints
+ │   ├── url_analyzer.py       # URL feature extraction & heuristics
+ │   ├── threat_scoring.py     # Threat score fusion logic
+ │   ├── api_integrations.py   # VirusTotal / OpenPhish / PhishTank clients
+ │   ├── database.py           # SQLite persistence & logging
+ │   └── logs/                 # Application logs
+ │
+ ├── ml_model/
+ │   ├── phishing_model.py     # Feature mapping & model loader
+ │   ├── train_model.py        # Training script for RandomForest model
+ │   └── dataset.csv           # Sample feature dataset for training
+ │
+ ├── frontend/
+ │   ├── index.html            # Security dashboard UI
+ │   ├── styles.css            # Dark mode styling & layout
+ │   └── app.js                # Frontend logic & gauge visualization
+ │
+ ├── docs/
+ │   └── architecture.md       # High-level architecture & data flow
+ │
+ ├── README.md
+ └── requirements.txt
+```
+
+---
+
+### Installation & Setup
+
+#### 1. Clone the repository
+
+```bash
+git clone https://github.com/your-username/PhishGuard-AI.git
+cd PhishGuard-AI
+```
+
+#### 2. Create a virtual environment
+
+```bash
+python -m venv .venv
+source .venv/bin/activate      # On Windows: .venv\Scripts\activate
+```
+
+#### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+#### 4. Train the phishing detection model
+
+This will read `ml_model/dataset.csv`, train a RandomForest classifier, and persist the model to `ml_model/phishing_model.pkl`.
+
+```bash
+python -m ml_model.train_model
+```
+
+#### 5. Configure optional threat intelligence APIs (optional but recommended)
+
+Set the following environment variables if you want to enable external reputation checks:
+
+- `VT_API_KEY` – VirusTotal API key.
+- `OPENPHISH_FEED` – URL to an OpenPhish CSV/text feed.
+- `PHISHTANK_API_KEY` – PhishTank API key.
+
+If these are omitted, the application falls back to heuristic + ML-only detection.
+
+#### 6. Run the backend API
+
+```bash
+uvicorn backend.app:app --reload --host 0.0.0.0 --port 8000
+```
+
+The FastAPI docs will be available at `http://localhost:8000/docs`.
+
+#### 7. Open the frontend dashboard
+
+For simple local use, you can open `frontend/index.html` directly in your browser.
+
+For a more production-like setup, serve the `frontend/` directory via a static web server and point it at the backend API (`http://localhost:8000` by default).
+
+---
+
+### How Phishing Detection Works
+
+PhishGuard AI combines three layers of defense:
+
+1. **Structural URL Analysis (Heuristics)**
+   - Extracts URL features such as:
+     - Length, dots, hyphens, subdomains.
+     - Presence of HTTPS, usage of `@`, and IP-only hosts.
+     - Domain age via WHOIS.
+     - Suspicious keyword hits.
+   - Applies expert-inspired rules:
+     - Very long or deeply nested URLs increase risk.
+     - Raw IPs, many hyphens, and `@` symbols are red flags.
+     - Very young domains are more likely to be malicious.
+     - HTTPS claims without a valid certificate are suspicious.
+   - Outputs a heuristic risk score and a list of human-readable reasons that are shown in the UI.
+
+2. **Machine Learning Classifier**
+   - Uses the above features (without external feeds) as a feature vector.
+   - RandomForest learns patterns between benign and phishing URLs.
+   - Produces a phishing probability; the adapter converts this into:
+     - A coarse label (`SAFE` / `SUSPICIOUS` / `PHISHING`).
+     - A probability used by the threat scoring engine.
+
+3. **Threat Intelligence (Optional)**
+   - If configured, VirusTotal / OpenPhish / PhishTank responses are inspected for:
+     - Malicious or suspicious votes.
+     - Inclusion in known phishing URL feeds.
+   - These signals boost the threat score when a URL is already known-bad.
+
+The **threat scoring engine** combines these sources into a single normalized score (0–100) and a final classification. This is what you see in the gauge meter and the history table.
+
+---
+
+### Running in “Portfolio Mode”
+
+Because this is a portfolio project:
+
+- The bundled dataset is intentionally small and synthetic.
+- API integrations are optional and may be disabled entirely.
+- The target is **explainability**, not maximum detection accuracy.
+
+For a stronger demonstration:
+
+- Replace `ml_model/dataset.csv` with a larger, labeled phishing vs. benign dataset.
+- Retrain the model with `train_model.py`.
+- Add rate limiting, authentication, and more aggressive logging.
+
+---
+
+### Future Improvements
+
+- Deeper page content analysis (HTML, JavaScript, form targets).
+- Screenshot capture and visual similarity analysis.
+- Multi-model ensemble (gradient boosting, deep learning).
+- User accounts with per-user scan history and tagging.
+- Role-based access control for security teams.
+- Containerization with Docker and CI/CD pipeline.
+
+---
+
+### Disclaimer
+
+PhishGuard AI is a **demo / educational tool** and should not be used as the only control in production security environments. Always combine automated detection with multiple defense layers and human review.
+

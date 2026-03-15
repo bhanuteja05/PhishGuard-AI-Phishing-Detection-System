@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PhishGuard AI - Phishing URL Analyzer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="dark">
+    <div class="app-container">
+      <header class="header">
+        <div class="logo">
+          <span class="logo-mark">🛡️</span>
+          <div>
+            <h1>PhishGuard AI</h1>
+            <p class="subtitle">AI-powered phishing URL detection</p>
+          </div>
+        </div>
+        <button id="theme-toggle" class="theme-toggle">Toggle theme</button>
+      </header>
+
+      <main class="main">
+        <section class="panel">
+          <h2>Scan a URL</h2>
+          <p class="panel-description">
+            Enter a URL and PhishGuard AI will analyze it using machine
+            learning, domain intelligence, and security heuristics.
+          </p>
+          <form id="scan-form" class="scan-form">
+            <input
+              type="url"
+              id="url-input"
+              placeholder="https://example.com/login"
+              required
+            />
+            <button type="submit" id="scan-button">Scan URL</button>
+          </form>
+          <p id="error-message" class="error-message"></p>
+        </section>
+
+        <section class="results-grid">
+          <div class="panel">
+            <h2>Threat Score</h2>
+            <div class="gauge-container">
+              <canvas id="threat-gauge" width="260" height="140"></canvas>
+              <div id="threat-label" class="threat-label">Awaiting scan</div>
+            </div>
+            <ul id="risk-reasons" class="risk-reasons"></ul>
+          </div>
+
+          <div class="panel">
+            <h2>Scan Details</h2>
+            <div id="scan-details" class="scan-details">
+              <p>No scan yet. Submit a URL to see detailed analysis.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Scan History</h2>
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>URL</th>
+                <th>Classification</th>
+                <th>Threat Score</th>
+              </tr>
+            </thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <p>
+          PhishGuard AI is a portfolio cybersecurity project. Do not rely on it
+          as a sole source of truth in production environments.
+        </p>
+      </footer>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
+
