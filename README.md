@@ -183,19 +183,21 @@ The **threat scoring engine** combines these sources into a single normalized sc
 
 ---
 
-### Running in “Portfolio Mode”
+### Architecture & Security Controls
 
-Because this is a portfolio project:
+```mermaid
+flowchart LR
+    Client["Dashboard / API Client"] --> MW["Rate Limiter & Security Headers"]
+    MW --> API["FastAPI (/scan-url, /scan-batch, /stats)"]
+    API --> Guard["SSRF Target Guard (Blocks RFC1918/169.254.169.254)"]
+    Guard --> Features["12-Feature Lexical, Punycode, Entropy & SSL Extractor"]
+    Features --> Fusion["Threat Score Engine (40% Heuristic + 40% ML + 20% Intel)"]
+    Fusion --> DB["SQLite Audit History"]
+```
 
-- The bundled dataset is intentionally small and synthetic.
-- API integrations are optional and may be disabled entirely.
-- The target is **explainability**, not maximum detection accuracy.
-
-For a stronger demonstration:
-
-- Replace `ml_model/dataset.csv` with a larger, labeled phishing vs. benign dataset.
-- Retrain the model with `train_model.py`.
-- Add rate limiting, authentication, and more aggressive logging.
+- **12-Feature ML + Heuristics:** Evaluates `url_length`, `num_dots`, `num_hyphens`, `num_subdomains`, `has_https`, `has_at_symbol`, `is_ip`, `has_punycode`, `has_risky_tld`, `hostname_entropy`, `domain_age_days`, and `keyword_count` (`ml_model/train_model.py` exports `ml_model/metrics.json`).
+- **SSRF & API Hardening:** Blocks outbound socket/WHOIS probes against loopback, RFC 1918, and cloud metadata endpoints (`169.254.169.254`), enforces sliding-window rate limiting (`429`), and serves security headers (`X-Frame-Options: DENY`, `nosniff`).
+- **1-Click Cloud Deploy:** Includes `render.yaml` and unified FastAPI static hosting for single-URL deployment.
 
 ---
 

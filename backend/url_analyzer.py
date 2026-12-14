@@ -1,3 +1,4 @@
+import ipaddress
 import math
 import os
 import re
@@ -42,8 +43,28 @@ def _network_checks_enabled() -> bool:
     return os.getenv("PHISHGUARD_OFFLINE", "").strip().lower() not in {"1", "true", "yes"}
 
 
+def _is_non_public_host(hostname: str) -> bool:
+    """Prevent SSRF by blocking outbound WHOIS/TLS probes to localhost, loopback, link-local, or private IPs."""
+    if not hostname:
+        return True
+    if hostname in {"localhost", "metadata.google.internal"} or hostname.endswith(".local"):
+        return True
+    try:
+        ip_obj = ipaddress.ip_address(hostname)
+        return (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_reserved
+            or ip_obj.is_unspecified
+        )
+    except ValueError:
+        return False
+
+
 def _get_domain_age_days(domain: str) -> int:
-    if whois is None or not _network_checks_enabled():
+    if whois is None or not _network_checks_enabled() or _is_non_public_host(domain):
         return -1
     try:
         w = whois.whois(domain)
@@ -60,8 +81,8 @@ def _get_domain_age_days(domain: str) -> int:
 
 
 def _has_ssl_certificate(hostname: str) -> bool:
-    if not _network_checks_enabled():
-        return True
+    if not _network_checks_enabled() or _is_non_public_host(hostname):
+        return False if _is_non_public_host(hostname) else True
     try:
         context = ssl.create_default_context()
         with socket.create_connection((hostname, 443), timeout=3) as sock:
@@ -92,11 +113,13 @@ def extract_url_features(url: str) -> Dict[str, Any]:
 
     domain_age_days = _get_domain_age_days(hostname) if not is_ip else -1
     has_ssl = _has_ssl_certificate(hostname) if not is_ip and has_https else False
+    is_internal_target = _is_non_public_host(hostname)
 
     return {
         "url": url,
         "hostname": hostname,
         "is_ip": is_ip,
+        "is_internal_target": is_internal_target,
         "url_length": url_length,
         "num_dots": num_dots,
         "num_hyphens": num_hyphens,

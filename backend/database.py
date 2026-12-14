@@ -123,3 +123,21 @@ def get_scan_history(limit: int = 20) -> List[Dict[str, Any]]:
             }
         )
     return results
+
+
+def get_scan_stats() -> Dict[str, Any]:
+    conn = _get_conn()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT classification, COUNT(*) FROM scans GROUP BY classification"
+        )
+        rows = cur.fetchall()
+    finally:
+        conn.close()
+
+    counts = {"SAFE": 0, "SUSPICIOUS": 0, "PHISHING": 0}
+    for cls, count in rows:
+        if cls in counts:
+            counts[cls] = int(count)
+    return {"total_scans": sum(counts.values()), "breakdown": counts}
