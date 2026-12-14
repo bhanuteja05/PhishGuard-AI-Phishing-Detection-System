@@ -52,6 +52,10 @@ def test_fastapi_endpoints_end_to_end(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PHISHGUARD_OFFLINE", "1")
 
     with TestClient(app) as client:
+        dashboard = client.get("/")
+        assert dashboard.status_code == 200
+        assert "PhishGuard" in dashboard.text
+
         health = client.get("/health")
         assert health.status_code == 200
         assert health.json()["status"] == "ok"

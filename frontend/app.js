@@ -1,4 +1,7 @@
-const API_BASE = "http://localhost:8000";
+const API_BASE =
+  window.location.protocol === "file:"
+    ? "http://localhost:8000"
+    : window.location.origin;
 
 const form = document.getElementById("scan-form");
 const urlInput = document.getElementById("url-input");

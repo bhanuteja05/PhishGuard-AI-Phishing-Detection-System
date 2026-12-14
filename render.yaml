@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: phishguard-ai
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PHISHGUARD_OFFLINE
+        value: "0"
