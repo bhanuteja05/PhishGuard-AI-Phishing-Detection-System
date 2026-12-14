@@ -1,15 +1,15 @@
 import json
 import logging
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Any
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "phishguard.db"
+DEFAULT_DB_PATH = BASE_DIR / "phishguard.db"
 LOG_DIR = BASE_DIR / "logs"
 LOG_FILE = LOG_DIR / "phishguard.log"
-
 
 LOG_DIR.mkdir(exist_ok=True)
 
@@ -25,8 +25,15 @@ logging.basicConfig(
 logger = logging.getLogger("phishguard")
 
 
+def get_db_path() -> Path:
+    override = os.getenv("PHISHGUARD_DB_PATH")
+    return Path(override) if override else DEFAULT_DB_PATH
+
+
 def _get_conn() -> sqlite3.Connection:
-    return sqlite3.connect(DB_PATH, detect_types=sqlite3.PARSE_DECLTYPES)
+    db_path = get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    return sqlite3.connect(db_path, detect_types=sqlite3.PARSE_DECLTYPES)
 
 
 def init_db() -> None:
@@ -41,7 +48,7 @@ def init_db() -> None:
                 classification TEXT NOT NULL,
                 threat_score INTEGER NOT NULL,
                 details TEXT NOT NULL,
-                created_at TIMESTAMP NOT NULL
+                created_at TEXT NOT NULL
             )
             """
         )
@@ -65,7 +72,7 @@ def log_scan(
             INSERT INTO scans (url, classification, threat_score, details, created_at)
             VALUES (?, ?, ?, ?, ?)
             """,
-            (url, classification, threat_score, json.dumps(details), timestamp),
+            (url, classification, threat_score, json.dumps(details), timestamp.isoformat()),
         )
         conn.commit()
 
@@ -89,7 +96,7 @@ def get_scan_history(limit: int = 20) -> List[Dict[str, Any]]:
             """
             SELECT url, classification, threat_score, details, created_at
             FROM scans
-            ORDER BY created_at DESC
+            ORDER BY id DESC
             LIMIT ?
             """,
             (limit,),
@@ -105,14 +112,14 @@ def get_scan_history(limit: int = 20) -> List[Dict[str, Any]]:
             details = json.loads(details_json)
         except json.JSONDecodeError:
             details = {}
+        ts = datetime.fromisoformat(created_at) if isinstance(created_at, str) else created_at
         results.append(
             {
                 "url": url,
                 "classification": classification,
                 "threat_score": threat_score,
                 "details": details,
-                "timestamp": created_at,
+                "timestamp": ts,
             }
         )
     return results
-

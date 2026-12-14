@@ -1,11 +1,17 @@
+import math
+import os
 import re
 import socket
-from datetime import datetime
+import ssl
+from collections import Counter
+from datetime import datetime, timezone
 from typing import Dict, Any
 from urllib.parse import urlparse
 
-import whois
-import ssl
+try:
+    import whois  # type: ignore[import-untyped]
+except ImportError:  # pragma: no cover - optional runtime lookup
+    whois = None
 
 
 SUSPICIOUS_KEYWORDS = [
@@ -17,10 +23,28 @@ SUSPICIOUS_KEYWORDS = [
     "banking",
     "confirm",
     "webscr",
+    "wallet",
+    "signin",
 ]
+
+RISKY_TLDS = {".tk", ".ml", ".ga", ".cf", ".gq", ".xyz", ".top", ".zip", ".click"}
+
+
+def _shannon_entropy(text: str) -> float:
+    if not text:
+        return 0.0
+    counts = Counter(text)
+    length = len(text)
+    return -sum((c / length) * math.log2(c / length) for c in counts.values())
+
+
+def _network_checks_enabled() -> bool:
+    return os.getenv("PHISHGUARD_OFFLINE", "").strip().lower() not in {"1", "true", "yes"}
 
 
 def _get_domain_age_days(domain: str) -> int:
+    if whois is None or not _network_checks_enabled():
+        return -1
     try:
         w = whois.whois(domain)
         creation_date = w.creation_date
@@ -28,15 +52,19 @@ def _get_domain_age_days(domain: str) -> int:
             creation_date = creation_date[0]
         if not creation_date:
             return -1
-        return (datetime.utcnow() - creation_date).days
+        if creation_date.tzinfo is None:
+            creation_date = creation_date.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - creation_date).days
     except Exception:  # noqa: BLE001
         return -1
 
 
 def _has_ssl_certificate(hostname: str) -> bool:
+    if not _network_checks_enabled():
+        return True
     try:
         context = ssl.create_default_context()
-        with socket.create_connection((hostname, 443), timeout=5) as sock:
+        with socket.create_connection((hostname, 443), timeout=3) as sock:
             with context.wrap_socket(sock, server_hostname=hostname):
                 return True
     except Exception:  # noqa: BLE001
@@ -45,7 +73,7 @@ def _has_ssl_certificate(hostname: str) -> bool:
 
 def extract_url_features(url: str) -> Dict[str, Any]:
     parsed = urlparse(url)
-    hostname = parsed.hostname or ""
+    hostname = (parsed.hostname or "").lower()
 
     is_ip = bool(re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", hostname))
     url_length = len(url)
@@ -54,6 +82,9 @@ def extract_url_features(url: str) -> Dict[str, Any]:
     num_subdomains = max(hostname.count(".") - 1, 0) if hostname else 0
     has_https = parsed.scheme == "https"
     has_at_symbol = "@" in url
+    has_punycode = "xn--" in hostname
+    has_risky_tld = any(hostname.endswith(tld) for tld in RISKY_TLDS)
+    hostname_entropy = round(_shannon_entropy(hostname), 3)
 
     keyword_hits = [
         kw for kw in SUSPICIOUS_KEYWORDS if kw.lower() in url.lower()
@@ -72,6 +103,9 @@ def extract_url_features(url: str) -> Dict[str, Any]:
         "num_subdomains": num_subdomains,
         "has_https": has_https,
         "has_at_symbol": has_at_symbol,
+        "has_punycode": has_punycode,
+        "has_risky_tld": has_risky_tld,
+        "hostname_entropy": hostname_entropy,
         "keyword_count": len(keyword_hits),
         "keyword_hits": keyword_hits,
         "domain_age_days": domain_age_days,
@@ -105,6 +139,18 @@ def apply_heuristics(features: Dict[str, Any]) -> Dict[str, Any]:
     if features["has_at_symbol"]:
         score += 10
         reasons.append("URL contains '@' symbol")
+
+    if features.get("has_punycode"):
+        score += 20
+        reasons.append("IDN punycode ('xn--') homograph indicator")
+
+    if features.get("has_risky_tld"):
+        score += 15
+        reasons.append("High-abuse TLD detected")
+
+    if features.get("hostname_entropy", 0.0) >= 3.8:
+        score += 10
+        reasons.append("High hostname lexical entropy")
 
     if not features["has_https"]:
         score += 10
@@ -140,4 +186,3 @@ def apply_heuristics(features: Dict[str, Any]) -> Dict[str, Any]:
         "heuristic_label": heuristic_label,
         "reasons": reasons,
     }
-

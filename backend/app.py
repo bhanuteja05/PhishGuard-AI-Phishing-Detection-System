@@ -1,8 +1,9 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, HttpUrl
-from typing import List, Optional, Literal
-from datetime import datetime
+from typing import List, Literal
+from datetime import datetime, timezone
 
 from . import url_analyzer
 from . import threat_scoring
@@ -23,7 +24,13 @@ class ScanResult(BaseModel):
     timestamp: datetime
 
 
-app = FastAPI(title="PhishGuard AI", version="1.0.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    database.init_db()
+    yield
+
+
+app = FastAPI(title="PhishGuard AI", version="1.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -34,9 +41,9 @@ app.add_middleware(
 )
 
 
-@app.on_event("startup")
-def on_startup() -> None:
-    database.init_db()
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok", "service": "phishguard-ai"}
 
 
 @app.post("/scan-url", response_model=ScanResult)
@@ -58,7 +65,7 @@ def scan_url(payload: ScanRequest):
             reputation=reputation_data,
         )
 
-        timestamp = datetime.utcnow()
+        timestamp = datetime.now(timezone.utc)
 
         database.log_scan(
             url=url,

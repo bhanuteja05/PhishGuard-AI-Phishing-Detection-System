@@ -1,8 +1,9 @@
 ## PhishGuard AI - Phishing URL Detection Dashboard
 
-PhishGuard AI is a production-style cybersecurity web application that detects phishing websites using a combination of **machine learning**, **security heuristics**, and **threat intelligence feeds**.
+[![PhishGuard CI](https://github.com/bhanuteja05/PhishGuard-AI-Phishing-Detection-System/actions/workflows/ci.yml/badge.svg)](https://github.com/bhanuteja05/PhishGuard-AI-Phishing-Detection-System/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-It is designed as a portfolio-ready project for security engineers and penetration testers who want to showcase applied phishing detection skills.
+PhishGuard AI is an AppSec & threat-detection web application that detects phishing URLs using **scikit-learn RandomForest ML**, **lexical/IDN punycode & Shannon entropy heuristics**, and **optional threat intelligence feeds** (VirusTotal v3, OpenPhish, PhishTank).
 
 ---
 
@@ -91,8 +92,8 @@ PhishGuard-AI/
 #### 1. Clone the repository
 
 ```bash
-git clone https://github.com/your-username/PhishGuard-AI.git
-cd PhishGuard-AI
+git clone https://github.com/bhanuteja05/PhishGuard-AI-Phishing-Detection-System.git
+cd PhishGuard-AI-Phishing-Detection-System
 ```
 
 #### 2. Create a virtual environment
@@ -132,7 +133,13 @@ If these are omitted, the application falls back to heuristic + ML-only detectio
 uvicorn backend.app:app --reload --host 0.0.0.0 --port 8000
 ```
 
-The FastAPI docs will be available at `http://localhost:8000/docs`.
+The FastAPI docs will be available at `http://localhost:8000/docs`, and health status at `http://localhost:8000/health`.
+
+#### 7. Run Automated Tests
+
+```bash
+PYTHONPATH=. PHISHGUARD_OFFLINE=1 pytest -v
+```
 
 #### 7. Open the frontend dashboard
 

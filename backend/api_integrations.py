@@ -1,3 +1,4 @@
+import base64
 import os
 from typing import Dict, Any
 
@@ -9,6 +10,11 @@ def _get_env(name: str) -> str | None:
     return value.strip() if value else None
 
 
+def encode_virustotal_url_id(url: str) -> str:
+    """Encode URL to VirusTotal v3 base64url identifier without '=' padding."""
+    return base64.urlsafe_b64encode(url.encode("utf-8")).decode("ascii").rstrip("=")
+
+
 def fetch_virustotal(url: str) -> Dict[str, Any]:
     api_key = _get_env("VT_API_KEY")
     if not api_key:
@@ -16,8 +22,9 @@ def fetch_virustotal(url: str) -> Dict[str, Any]:
 
     try:
         headers = {"x-apikey": api_key}
+        url_id = encode_virustotal_url_id(url)
         resp = requests.get(
-            "https://www.virustotal.com/api/v3/urls",
+            f"https://www.virustotal.com/api/v3/urls/{url_id}",
             headers=headers,
             timeout=10,
         )
