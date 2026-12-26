@@ -1,9 +1,25 @@
-## PhishGuard AI - Phishing URL Detection Dashboard
+# PhishGuard AI — Phishing URL Detection & Threat Intelligence Platform
 
 [![PhishGuard CI](https://github.com/bhanuteja05/PhishGuard-AI-Phishing-Detection-System/actions/workflows/ci.yml/badge.svg)](https://github.com/bhanuteja05/PhishGuard-AI-Phishing-Detection-System/actions/workflows/ci.yml)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](requirements.txt)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)](backend/app.py)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-PhishGuard AI is an AppSec & threat-detection web application that detects phishing URLs using **scikit-learn RandomForest ML**, **lexical/IDN punycode & Shannon entropy heuristics**, and **optional threat intelligence feeds** (VirusTotal v3, OpenPhish, PhishTank).
+PhishGuard AI is an AppSec & threat-detection web application that detects phishing URLs using **scikit-learn RandomForest ML (12 features)**, **lexical/IDN punycode & Shannon entropy heuristics**, **SSRF protection**, **rate limiting**, and **optional threat intelligence feeds** (VirusTotal v3, OpenPhish, PhishTank).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Dark-Mode Web Dashboard<br/>(Single & Batch Scan)"] --> API["FastAPI Backend<br/>(Rate Limiter + SSRF Guard)"]
+    API --> Heur["Lexical / Punycode /<br/>Entropy Heuristics"]
+    API --> ML["RandomForest Classifier<br/>(12 Features)"]
+    API --> TI["Threat Intel Feeds<br/>(VT v3 / OpenPhish / PhishTank)"]
+    Heur --> Score["Threat Scoring Engine<br/>(0–100: SAFE / SUSPICIOUS / PHISHING)"]
+    ML --> Score
+    TI --> Score
+    Score --> DB[("SQLite History &<br/>Stats API")]
+```
 
 ---
 
