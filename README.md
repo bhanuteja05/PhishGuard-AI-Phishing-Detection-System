@@ -23,6 +23,10 @@ flowchart LR
 
 ---
 
+## Live Dashboard Preview
+
+![PhishGuard AI Threat Detection Dashboard](docs/screenshots/dashboard.png)
+
 ### Features
 
 - **URL Analysis**
